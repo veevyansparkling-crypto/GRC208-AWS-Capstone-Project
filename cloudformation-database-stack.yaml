@@ -53,61 +53,32 @@ Resources:
     Properties:
       DBInstanceIdentifier: !Sub '${EnvironmentName}-db'
       Engine: mysql
-      EngineVersion: '8.0.35'
+      EngineVersion: '8.0.40'
       DBInstanceClass: !Ref DBInstanceClass
       AllocatedStorage: !Ref AllocatedStorage
       StorageType: gp3
-      StorageEncrypted: true
-      KmsKeyId: !GetAtt DbEncryptionKey.Arn
+      StorageEncrypted: false
+      
       DBName: !Ref DBName
       MasterUsername: !Ref DBUsername
       MasterUserPassword: !Ref DBPassword
       DBSubnetGroupName: !Ref DbSubnetGroup
       VPCSecurityGroups:
         - !ImportValue grc-capstone-rds-sg-id
-      BackupRetentionPeriod: 30
+      BackupRetentionPeriod: 0
       PreferredBackupWindow: '03:00-04:00'
       PreferredMaintenanceWindow: 'sun:04:00-sun:05:00'
-      MultiAZ: true
+      MultiAZ: false
       EnableCloudwatchLogsExports:
         - error
         - general
         - slowquery
-      EnableIAMDatabaseAuthentication: true
-      DeletionProtection: true
+      EnableIAMDatabaseAuthentication: false
+      DeletionProtection: false
       Tags:
         - Key: Name
           Value: !Sub '${EnvironmentName}-mysql-db'
 
-  # KMS Key for Database Encryption
-  DbEncryptionKey:
-    Type: AWS::KMS::Key
-    Properties:
-      Description: KMS key for RDS encryption
-      KeyPolicy:
-        Version: '2012-10-17'
-        Statement:
-          - Sid: Enable IAM policies
-            Effect: Allow
-            Principal:
-              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
-            Action: 'kms:*'
-            Resource: '*'
-          - Sid: Allow RDS to use the key
-            Effect: Allow
-            Principal:
-              Service: rds.amazonaws.com
-            Action:
-              - 'kms:Decrypt'
-              - 'kms:GenerateDataKey'
-              - 'kms:CreateGrant'
-            Resource: '*'
-
-  DbEncryptionKeyAlias:
-    Type: AWS::KMS::Alias
-    Properties:
-      AliasName: !Sub 'alias/${EnvironmentName}-db-key'
-      TargetKeyId: !Ref DbEncryptionKey
 
   # S3 Bucket for Evidence Storage
   EvidenceBucket:
@@ -116,10 +87,6 @@ Resources:
       BucketName: !Sub '${EnvironmentName}-evidence-bucket-${AWS::AccountId}'
       VersioningConfiguration:
         Status: Enabled
-      ServerSideEncryptionConfiguration:
-        - ServerSideEncryptionByDefault:
-            SSEAlgorithm: 'aws:kms'
-            KMSMasterKeyID: !GetAtt S3EncryptionKey.Arn
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -129,35 +96,7 @@ Resources:
         - Key: Name
           Value: !Sub '${EnvironmentName}-evidence-bucket'
 
-  # KMS Key for S3 Encryption
-  S3EncryptionKey:
-    Type: AWS::KMS::Key
-    Properties:
-      Description: KMS key for S3 encryption
-      KeyPolicy:
-        Version: '2012-10-17'
-        Statement:
-          - Sid: Enable IAM policies
-            Effect: Allow
-            Principal:
-              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
-            Action: 'kms:*'
-            Resource: '*'
-          - Sid: Allow S3 to use the key
-            Effect: Allow
-            Principal:
-              Service: s3.amazonaws.com
-            Action:
-              - 'kms:Decrypt'
-              - 'kms:GenerateDataKey'
-            Resource: '*'
-
-  S3EncryptionKeyAlias:
-    Type: AWS::KMS::Alias
-    Properties:
-      AliasName: !Sub 'alias/${EnvironmentName}-s3-key'
-      TargetKeyId: !Ref S3EncryptionKey
-
+  
   # S3 Bucket for Compliance Reports
   ComplianceReportsBucket:
     Type: AWS::S3::Bucket
@@ -165,10 +104,6 @@ Resources:
       BucketName: !Sub '${EnvironmentName}-compliance-reports-${AWS::AccountId}'
       VersioningConfiguration:
         Status: Enabled
-      ServerSideEncryptionConfiguration:
-        - ServerSideEncryptionByDefault:
-            SSEAlgorithm: 'aws:kms'
-            KMSMasterKeyID: !GetAtt S3EncryptionKey.Arn
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
